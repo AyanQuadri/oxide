@@ -27,6 +27,11 @@ fn main() {
                 std::process::exit(1);
             }
         }
-        Commands::Delete { id } => println!("Deleting task {}", id),
+        Commands::Delete { id } => {
+            if let Err(e) = commands::delete::delete_task(id) {
+                eprintln!("Error: {}", e);
+                std::process::exit(1);
+            }
+        }
     }
 }
