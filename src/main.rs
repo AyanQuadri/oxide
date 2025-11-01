@@ -21,7 +21,12 @@ fn main() {
                 std::process::exit(1);
             }
         }
+        Commands::Done { id } => {
+            if let Err(e) = commands::done::update_task(id) {
+                eprintln!("Error: {}", e);
+                std::process::exit(1);
+            }
+        }
         Commands::Delete { id } => println!("Deleting task {}", id),
-        Commands::Done { id } => println!("Marking task {} as done", id),
     }
 }
