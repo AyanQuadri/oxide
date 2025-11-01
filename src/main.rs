@@ -15,7 +15,12 @@ fn main() {
                 std::process::exit(1);
             }
         }
-        Commands::List => println!("Listing all the task!"),
+        Commands::List => {
+            if let Err(e) = commands::list::list_tasks() {
+                eprintln!("Error: {}", e);
+                std::process::exit(1);
+            }
+        }
         Commands::Delete { id } => println!("Deleting task {}", id),
         Commands::Done { id } => println!("Marking task {} as done", id),
     }
