@@ -41,7 +41,7 @@ pub fn init_db() -> Result<Connection> {
 
 pub fn insert_task(conn: &Connection, description: &str) -> Result<()> {
     conn.execute(
-        "INSERT INTO tasks (description, status) Values(?, ?)",
+        "INSERT INTO tasks (description, status) VALUES (?, ?)",
         params![description, "pending"],
     )?;
 
