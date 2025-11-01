@@ -1,4 +1,5 @@
 mod cli;
+mod db;
 mod models;
 use ::clap::Parser;
 use cli::{Cli, Commands};
