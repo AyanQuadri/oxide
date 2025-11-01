@@ -3,6 +3,8 @@ use rusqlite::{Connection, params};
 use std::fs;
 use std::path::PathBuf;
 
+use crate::models::Task;
+
 fn get_db_path() -> Result<PathBuf> {
     // Get the user's home directory from the environment.
     let home_dire = std::env::var("HOME").context("Failed to read home environment variable!")?;
@@ -46,4 +48,18 @@ pub fn insert_task(conn: &Connection, description: &str) -> Result<()> {
     )?;
 
     Ok(())
+}
+
+pub fn list_tasks(conn: &Connection) -> Result<Vec<Task>> {
+    let mut stmt = conn.prepare("SELECT id, description, status FROM tasks")?;
+    let tasks = stmt
+        .query_map([], |row| {
+            Ok(Task {
+                id: row.get("id")?,
+                description: row.get("description")?,
+                status: row.get("status")?,
+            })
+        })?
+        .collect::<rusqlite::Result<Vec<Task>>>()?;
+    Ok(tasks)
 }
