@@ -63,3 +63,8 @@ pub fn list_tasks(conn: &Connection) -> Result<Vec<Task>> {
         .collect::<rusqlite::Result<Vec<Task>>>()?;
     Ok(tasks)
 }
+
+pub fn mark_done(conn: &Connection, id: i32) -> Result<bool> {
+    let changed = conn.execute("UPDATE tasks SET status = 'done' WHERE id = ?", params![id])?;
+    Ok(changed > 0)
+}
