@@ -1,7 +1,7 @@
 use anyhow::{Context, Result};
-use rusqlite::{Connection, Result as SqliteResult};
+use rusqlite::{Connection, params};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 fn get_db_path() -> Result<PathBuf> {
     // Get the user's home directory from the environment.
@@ -37,4 +37,13 @@ pub fn init_db() -> Result<Connection> {
     .context("Failed to create tasks table")?;
 
     Ok(conn)
+}
+
+pub fn insert_task(conn: &Connection, description: &str) -> Result<()> {
+    conn.execute(
+        "INSERT INTO tasks (description, status) Values(?, ?)",
+        params![description, "pending"],
+    )?;
+
+    Ok(())
 }
