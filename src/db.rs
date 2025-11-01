@@ -68,3 +68,8 @@ pub fn mark_done(conn: &Connection, id: i32) -> Result<bool> {
     let changed = conn.execute("UPDATE tasks SET status = 'done' WHERE id = ?", params![id])?;
     Ok(changed > 0)
 }
+
+pub fn delete_task(conn: &Connection, id: i32) -> Result<bool> {
+    let changed = conn.execute("DELETE FROM tasks WHERE id = ?", params![id])?;
+    Ok(changed > 0)
+}
