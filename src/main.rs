@@ -1,4 +1,5 @@
 mod cli;
+mod commands;
 mod db;
 mod models;
 use ::clap::Parser;
@@ -8,7 +9,12 @@ fn main() {
     let cli = Cli::parse();
 
     match cli.command {
-        Commands::Add { task } => println!("Added task: {}", task),
+        Commands::Add { task } => {
+            if let Err(e) = commands::add::add_task(task) {
+                eprintln!("Error: {}", e);
+                std::process::exit(1);
+            }
+        }
         Commands::List => println!("Listing all the task!"),
         Commands::Delete { id } => println!("Deleting task {}", id),
         Commands::Done { id } => println!("Marking task {} as done", id),
