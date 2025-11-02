@@ -33,5 +33,17 @@ fn main() {
                 std::process::exit(1);
             }
         }
+        Commands::Delay { id } => {
+            if let Err(e) = commands::delay::delay_task(id) {
+                eprintln!("Error: {}", e);
+                std::process::exit(1);
+            }
+        }
+        Commands::Delegate { id } => {
+            if let Err(e) = commands::delegate::delegate_task(id) {
+                eprintln!("Error: {}", e);
+                std::process::exit(1);
+            }
+        }
     }
 }
