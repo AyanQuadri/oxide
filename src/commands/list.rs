@@ -1,4 +1,5 @@
 use crate::db;
+use crate::models::{Priority, TaskStatus};
 use anyhow::Result;
 
 pub fn list_tasks() -> Result<()> {
@@ -9,8 +10,22 @@ pub fn list_tasks() -> Result<()> {
         println!("No tasks, Add one with `oxide add \"...\"`");
     } else {
         for task in tasks {
-            let status_icon = if task.status == "done" { "✓" } else { " " };
-            println!("[{}] {} {}", status_icon, task.id, task.description);
+            let status_icon = match task.status {
+                TaskStatus::Done => "✓",
+                TaskStatus::Delegated => "D",
+                TaskStatus::Delayed => "~",
+                TaskStatus::Pending | TaskStatus::Deleted => " ",
+            };
+
+            let priority_prefix = match task.priority {
+                Some(Priority::High) => "❗ ",
+                Some(Priority::Low) => "🔽 ",
+                _ => "",
+            };
+            println!(
+                "[{}] {}{} {}",
+                status_icon, priority_prefix, task.id, task.description
+            );
         }
     }
     Ok(())
