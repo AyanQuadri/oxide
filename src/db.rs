@@ -81,12 +81,18 @@ pub fn init_db() -> Result<Connection> {
     Ok(conn)
 }
 
-pub fn insert_task(conn: &Connection, description: &str) -> Result<()> {
-    conn.execute(
-        "INSERT INTO tasks (description, status, priority) VALUES (?, ?, NULL)",
-        params![description, "Pending"],
-    )?;
+pub fn insert_task_with_priority(
+    conn: &Connection,
+    description: &str,
+    priority: Option<Priority>,
+) -> Result<()> {
+    // Convert priority enum to string (or NULL)
+    let priority_str: Option<&str> = priority.map(|p| priority_to_str(&p));
 
+    conn.execute(
+        "INSERT INTO tasks (description, status, priority) VALUES (?, ?, ?)",
+        params![description, "Pending", priority_str],
+    )?;
     Ok(())
 }
 
