@@ -1,9 +1,48 @@
+use crate::models::{Priority, Task, TaskStatus};
 use anyhow::{Context, Result};
 use rusqlite::{Connection, params};
 use std::fs;
 use std::path::PathBuf;
 
-use crate::models::Task;
+#[allow(dead_code)]
+fn status_to_str(status: &TaskStatus) -> &'static str {
+    match status {
+        TaskStatus::Pending => "Pending",
+        TaskStatus::Done => "Done",
+        TaskStatus::Deleted => "Deleted",
+        TaskStatus::Delegated => "Delegated",
+        TaskStatus::Delayed => "Delayed",
+    }
+}
+
+fn str_to_status(s: &str) -> anyhow::Result<TaskStatus> {
+    match s {
+        "Pending" => Ok(TaskStatus::Pending),
+        "Done" => Ok(TaskStatus::Done),
+        "Deleted" => Ok(TaskStatus::Deleted),
+        "Delegated" => Ok(TaskStatus::Delegated),
+        "Delayed" => Ok(TaskStatus::Delayed),
+        _ => Err(anyhow::anyhow!("Unknown status: {}", s)),
+    }
+}
+
+#[allow(dead_code)]
+fn priority_to_str(p: &Priority) -> &'static str {
+    match p {
+        Priority::Low => "Low",
+        Priority::Normal => "Normal",
+        Priority::High => "High",
+    }
+}
+
+fn str_to_priority(s: &str) -> Option<Priority> {
+    match s {
+        "Low" => Some(Priority::Low),
+        "Normal" => Some(Priority::Normal),
+        "High" => Some(Priority::High),
+        _ => None,
+    }
+}
 
 fn get_db_path() -> Result<PathBuf> {
     // Get the user's home directory from the environment.
@@ -32,7 +71,8 @@ pub fn init_db() -> Result<Connection> {
         "CREATE TABLE IF NOT EXISTS tasks (
             id INTEGER PRIMARY KEY,
             description TEXT NOT NULL,
-            status TEXT NOT NULL DEFAULT 'pending'
+            status TEXT NOT NULL DEFAULT 'Pending',
+            priority TEXT
         )",
         [],
     )
@@ -43,33 +83,67 @@ pub fn init_db() -> Result<Connection> {
 
 pub fn insert_task(conn: &Connection, description: &str) -> Result<()> {
     conn.execute(
-        "INSERT INTO tasks (description, status) VALUES (?, ?)",
-        params![description, "pending"],
+        "INSERT INTO tasks (description, status, priority) VALUES (?, ?, NULL)",
+        params![description, "Pending"],
     )?;
 
     Ok(())
 }
 
 pub fn list_tasks(conn: &Connection) -> Result<Vec<Task>> {
-    let mut stmt = conn.prepare("SELECT id, description, status FROM tasks")?;
-    let tasks = stmt
-        .query_map([], |row| {
-            Ok(Task {
-                id: row.get("id")?,
-                description: row.get("description")?,
-                status: row.get("status")?,
-            })
-        })?
-        .collect::<rusqlite::Result<Vec<Task>>>()?;
+    let mut stmt = conn
+        .prepare("SELECT id, description, status, priority FROM tasks WHERE status != 'Deleted'")?;
+    let mut rows = stmt.query([])?;
+
+    let mut tasks = Vec::new();
+    while let Some(row) = rows.next()? {
+        let id: i32 = row.get("id")?;
+        let description: String = row.get("description")?;
+        let status_str: String = row.get("status")?;
+        let priority: Option<String> = row.get("priority")?;
+
+        let status = str_to_status(&status_str)?;
+        let priority = priority.as_deref().and_then(str_to_priority);
+
+        tasks.push(Task {
+            id,
+            description,
+            status,
+            priority,
+        });
+    }
+
     Ok(tasks)
 }
 
 pub fn mark_done(conn: &Connection, id: i32) -> Result<bool> {
-    let changed = conn.execute("UPDATE tasks SET status = 'done' WHERE id = ?", params![id])?;
+    let changed = conn.execute(
+        "UPDATE tasks SET status = 'Done' WHERE id = ? AND status != 'Deleted'",
+        params![id],
+    )?;
+    Ok(changed > 0)
+}
+
+pub fn mark_delegated(conn: &Connection, id: i32) -> Result<bool> {
+    let changed = conn.execute(
+        "UPDATE tasks SET status = 'Delegated' WHERE id = ? AND status != 'Deleted'",
+        params![id],
+    )?;
+    Ok(changed > 0)
+}
+
+pub fn mark_delayed(conn: &Connection, id: i32) -> Result<bool> {
+    let changed = conn.execute(
+        "UPDATE tasks SET status = 'Delayed' WHERE id = ? AND status != 'Deleted'",
+        params![id],
+    )?;
     Ok(changed > 0)
 }
 
 pub fn delete_task(conn: &Connection, id: i32) -> Result<bool> {
-    let changed = conn.execute("DELETE FROM tasks WHERE id = ?", params![id])?;
+    let changed = conn.execute(
+        "UPDATE tasks SET status = 'Deleted' WHERE id = ? AND status != 'Deleted'",
+        params![id],
+    )?;
     Ok(changed > 0)
 }
