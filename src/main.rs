@@ -9,12 +9,13 @@ fn main() {
     let cli = Cli::parse();
 
     match cli.command {
-        Commands::Add { task } => {
-            if let Err(e) = commands::add::add_task(task) {
+        Commands::Add { task, priority } => {
+            if let Err(e) = commands::add::add_task(task, priority) {
                 eprintln!("Error: {}", e);
                 std::process::exit(1);
             }
         }
+
         Commands::List => {
             if let Err(e) = commands::list::list_tasks() {
                 eprintln!("Error: {}", e);
