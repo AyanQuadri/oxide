@@ -11,14 +11,30 @@ pub struct Cli {
 #[derive(Subcommand)]
 pub enum Commands {
     // Add a new task
-    Add { task: String },
+    Add {
+        task: String,
+    },
 
     // List all task
     List,
 
     // Mark a task as done
-    Done { id: i32 },
+    Done {
+        id: i32,
+    },
 
     // Delete a task
-    Delete { id: i32 },
+    Delete {
+        id: i32,
+    },
+
+    /// Delegate a task
+    Delegate {
+        id: i32,
+    },
+
+    /// Delay a task
+    Delay {
+        id: i32,
+    },
 }
