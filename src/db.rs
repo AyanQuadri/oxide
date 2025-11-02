@@ -1,6 +1,6 @@
 use crate::models::{Priority, Task, TaskStatus};
 use anyhow::{Context, Result};
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, OptionalExtension, params};
 use std::fs;
 use std::path::PathBuf;
 
@@ -152,4 +152,55 @@ pub fn delete_task(conn: &Connection, id: i32) -> Result<bool> {
         params![id],
     )?;
     Ok(changed > 0)
+}
+
+pub fn restore_task_by_description(conn: &Connection, description: &str) -> Result<Option<i32>> {
+    // First, get the ID of the deleted task with this description
+    let mut stmt =
+        conn.prepare("SELECT id FROM tasks WHERE description = ? AND status = 'Deleted' LIMIT 1")?;
+    let id: Option<i32> = stmt
+        .query_row(params![description], |row| row.get(0))
+        .optional()?;
+
+    if let Some(task_id) = id {
+        // Then restore it
+        let changed = conn.execute(
+            "UPDATE tasks SET status = 'Pending' WHERE id = ?",
+            params![task_id],
+        )?;
+        if changed > 0 {
+            Ok(Some(task_id))
+        } else {
+            Ok(None)
+        }
+    } else {
+        Ok(None)
+    }
+}
+
+pub fn restore_most_recent_deleted(conn: &Connection) -> Result<Option<i32>> {
+    // Get the ID of the most recently deleted task (highest ID)
+    let mut stmt =
+        conn.prepare("SELECT id FROM tasks WHERE status = 'Deleted' ORDER BY id DESC LIMIT 1")?;
+    let id: Option<i32> = stmt.query_row([], |row| row.get(0)).optional()?;
+
+    if let Some(task_id) = id {
+        let changed = conn.execute(
+            "UPDATE tasks SET status = 'Pending' WHERE id = ?",
+            params![task_id],
+        )?;
+        if changed > 0 {
+            Ok(Some(task_id))
+        } else {
+            Ok(None)
+        }
+    } else {
+        Ok(None)
+    }
+}
+
+pub fn get_task_description(conn: &Connection, id: i32) -> Result<Option<String>> {
+    let mut stmt = conn.prepare("SELECT description FROM tasks WHERE id = ?")?;
+    let desc: Option<String> = stmt.query_row(params![id], |row| row.get(0)).optional()?;
+    Ok(desc)
 }
