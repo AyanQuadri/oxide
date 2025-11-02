@@ -8,11 +8,20 @@ pub struct Cli {
     pub command: Commands,
 }
 
+#[derive(clap::ValueEnum, Clone)]
+pub enum CliPriority {
+    Low,
+    Normal,
+    High,
+}
+
 #[derive(Subcommand)]
 pub enum Commands {
     // Add a new task
     Add {
         task: String,
+        #[arg(long, value_enum)]
+        priority: Option<CliPriority>,
     },
 
     // List all task
