@@ -46,5 +46,11 @@ fn main() {
                 std::process::exit(1);
             }
         }
+        Commands::Undo { description } => {
+            if let Err(e) = commands::undo::undo_task(description) {
+                eprintln!("Error: {}", e);
+                std::process::exit(1);
+            }
+        }
     }
 }
