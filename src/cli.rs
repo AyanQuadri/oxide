@@ -46,4 +46,8 @@ pub enum Commands {
     Delay {
         id: i32,
     },
+    Undo {
+        /// Description of the task to restore (if omitted, restores the most recent)
+        description: Option<String>,
+    },
 }
