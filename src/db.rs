@@ -44,13 +44,32 @@ fn str_to_priority(s: &str) -> Option<Priority> {
     }
 }
 
+
 fn get_db_path() -> Result<PathBuf> {
-    // Get the user's home directory from the environment.
-    let home_dire = std::env::var("HOME").context("Failed to read home environment variable!")?;
+    // Try to get cross-platform user data directory
+    let data_dir = dirs::data_dir()
+        .ok_or_else(|| anyhow::anyhow!("Failed to determine data directory"))?
+        .join("oxide");
 
-    let path = PathBuf::from(home_dire).join(".local/share/oxide/tasks.db");
+    // Ensure the folder exists before returning
+    std::fs::create_dir_all(&data_dir)
+        .with_context(|| format!("Failed to create data directory: {}", data_dir.display()))?;
 
-    Ok(path)
+    Ok(data_dir.join("tasks.db"))
+}
+
+pub fn init_db_for_connection(conn: &Connection) -> Result<()> {
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS tasks (
+            id INTEGER PRIMARY KEY,
+            description TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'Pending',
+            priority TEXT
+        )",
+        [],
+    )
+    .context("Failed to create tasks table")?;
+    Ok(())
 }
 
 pub fn init_db() -> Result<Connection> {
@@ -67,17 +86,7 @@ pub fn init_db() -> Result<Connection> {
         .with_context(|| format!("Failed to open the Database at {}", db_path.display()))?;
 
     // Create the tasks table if it doesn't exist.
-    conn.execute(
-        "CREATE TABLE IF NOT EXISTS tasks (
-            id INTEGER PRIMARY KEY,
-            description TEXT NOT NULL,
-            status TEXT NOT NULL DEFAULT 'Pending',
-            priority TEXT
-        )",
-        [],
-    )
-    .context("Failed to create tasks table")?;
-
+    init_db_for_connection(&conn)?;
     Ok(conn)
 }
 
@@ -203,4 +212,79 @@ pub fn get_task_description(conn: &Connection, id: i32) -> Result<Option<String>
     let mut stmt = conn.prepare("SELECT description FROM tasks WHERE id = ?")?;
     let desc: Option<String> = stmt.query_row(params![id], |row| row.get(0)).optional()?;
     Ok(desc)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn setup() -> Connection {
+        let conn = Connection::open(":memory:").unwrap();
+        init_db_for_connection(&conn).unwrap();
+        conn
+    }
+
+    #[test]
+    fn test_insert_and_list() {
+        let conn = setup();
+        insert_task_with_priority(&conn, "Test task", None).unwrap();
+        let tasks = list_tasks(&conn).unwrap();
+        assert_eq!(tasks.len(), 1);
+        assert_eq!(tasks[0].description, "Test task");
+        assert_eq!(tasks[0].status, TaskStatus::Pending);
+        assert_eq!(tasks[0].priority, None);
+    }
+
+    #[test]
+    fn test_insert_with_priority() {
+        let conn = setup();
+        insert_task_with_priority(&conn, "High priority", Some(Priority::High)).unwrap();
+        let tasks = list_tasks(&conn).unwrap();
+        assert_eq!(tasks[0].priority, Some(Priority::High));
+    }
+
+    #[test]
+    fn test_mark_done() {
+        let conn = setup();
+        insert_task_with_priority(&conn, "To do", None).unwrap();
+        mark_done(&conn, 1).unwrap();
+        let tasks = list_tasks(&conn).unwrap();
+        assert_eq!(tasks[0].status, TaskStatus::Done);
+    }
+
+    #[test]
+    fn test_delete_and_undo_by_description() {
+        let conn = setup();
+        insert_task_with_priority(&conn, "To delete", None).unwrap();
+        delete_task(&conn, 1).unwrap();
+
+        // Verify it's gone from list
+        assert!(list_tasks(&conn).unwrap().is_empty());
+
+        // Restore by description
+        let restored_id = restore_task_by_description(&conn, "To delete").unwrap();
+        assert!(restored_id.is_some());
+
+        // Verify it's back
+        let tasks = list_tasks(&conn).unwrap();
+        assert_eq!(tasks.len(), 1);
+        assert_eq!(tasks[0].description, "To delete");
+    }
+
+    #[test]
+    fn test_delete_and_undo_latest() {
+        let conn = setup();
+        insert_task_with_priority(&conn, "Task A", None).unwrap();
+        insert_task_with_priority(&conn, "Task B", None).unwrap();
+        delete_task(&conn, 1).unwrap();
+        delete_task(&conn, 2).unwrap();
+
+        // Undo latest (Task B)
+        let restored_id = restore_most_recent_deleted(&conn).unwrap();
+        assert!(restored_id.is_some());
+
+        let tasks = list_tasks(&conn).unwrap();
+        assert_eq!(tasks.len(), 1);
+        assert_eq!(tasks[0].description, "Task B");
+    }
 }
